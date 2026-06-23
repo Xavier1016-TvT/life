@@ -1,0 +1,18 @@
+{
+  "envId": "life-d8gzn3qc19a023018",
+  "version": "2.0",
+  "$schema": "https://framework-1258016615.tcloudbaseapp.com/schema/latest.json",
+  "framework": {
+    "name": "life",
+    "plugins": {
+      "client": {
+        "use": "@cloudbase/framework-plugin-website",
+        "inputs": {
+          "outputPath": ".",
+          "cloudPath": "/",
+          "ignore": [".git", ".gitignore", "cloudbaserc.json", "个人管理系统.md", "README.md", "node_modules"]
+        }
+      }
+    }
+  }
+}

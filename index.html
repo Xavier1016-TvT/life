@@ -1,0 +1,1704 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>个人管理系统</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            surface: { DEFAULT: '#FAF7F2', card: '#FFFCF8', muted: '#F0E8DC' },
+            ink: { DEFAULT: '#3E2F23', soft: '#6B5344', faint: '#A8937A' },
+            accent: { DEFAULT: '#A68B5B', hover: '#8B7348', light: '#EDE4D6' },
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    [data-panel] { display: none; }
+    [data-panel].active { display: block; }
+    .tab-btn.active { background: #A68B5B; color: #fff; }
+    .day-col { min-height: 420px; }
+    .mubu-entry { position: relative; padding-left: 4px; }
+    .mubu-entry + .mubu-entry { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #E8DDD0; }
+    .mubu-node { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0; position: relative; }
+    .mubu-node::before {
+      content: '';
+      position: absolute;
+      left: 5px;
+      top: 14px;
+      bottom: -6px;
+      width: 1px;
+      background: #D4C4B0;
+    }
+    .mubu-node:last-child::before { display: none; }
+    .mubu-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #A68B5B; border: 1.5px solid #C4A574;
+      margin-top: 7px; flex-shrink: 0; z-index: 1;
+    }
+    .mubu-text {
+      flex: 1; font-size: 13px; line-height: 1.5;
+      border: 1px solid transparent; border-radius: 6px;
+      padding: 2px 6px; background: transparent; width: 100%;
+      color: #3E2F23;
+    }
+    .mubu-text:hover { border-color: #E8DDD0; background: #FFFCF8; }
+    .mubu-text:focus { outline: none; border-color: #A68B5B; background: #FFFCF8; }
+    .mubu-table-wrap { flex: 1; overflow-x: auto; }
+    .mubu-table { border-collapse: collapse; font-size: 11px; width: 100%; }
+    .mubu-table td, .mubu-table th { border: 1px solid #E8DDD0; padding: 3px 6px; }
+    .mubu-table th { background: #F0E8DC; color: #6B5344; }
+    .timeline-card::before { display: none; }
+    .note-bubble { background: #dcfce7; border: 1px solid #bbf7d0; color: #14532d; border-radius: 1.25rem; font-family: SimSun, "宋体", STSong, serif; font-size: 12px; line-height: 1.5; }
+    .note-item { max-width: 85%; font-family: SimSun, "宋体", STSong, serif; }
+    .note-time { font-size: 10px; color: #A8937A; text-align: right; margin-bottom: 4px; font-family: SimSun, "宋体", STSong, serif; }
+    .notes-panel { background: linear-gradient(180deg, #FAF7F2 0%, #F0E8DC 100%); }
+    .month-sched-todo { color: #4A7CAB; font-size: 10px; }
+    .month-sched-done { color: #7A7168; font-size: 10px; }
+    .month-day-today .month-sched-todo { color: #D4E4F4; }
+    .month-day-today .month-sched-done { color: rgba(255,255,255,.8); }
+    .scrollbar-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { background: #D4C4B0; border-radius: 3px; }
+    .attach-preview img { max-height: 120px; object-fit: contain; }
+    .tag-off { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+    .tag-work { background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; }
+    .tag-trad { background: #fff7ed; color: #ea580c; border: 1px solid #fed7aa; }
+    .tag-mem { background: #F0E8DC; color: #8B7348; border: 1px solid #E8DDD0; }
+    .day-header { transition: background .15s; }
+    .day-header:hover { background: rgba(166,139,91,.1); }
+    .month-mark-dot { width: 4px; height: 4px; border-radius: 9999px; display: inline-block; }
+    .diary-editor { min-height: 280px; padding: 12px; border: 1px solid #E8DDD0; border-radius: 8px; background: #FFFCF8; line-height: 1.7; font-size: 14px; }
+    .diary-editor:focus { outline: none; border-color: #A68B5B; box-shadow: 0 0 0 2px rgba(166,139,91,.15); }
+    .diary-toolbar button { padding: 2px 8px; border-radius: 4px; font-size: 12px; border: 1px solid #E8DDD0; background: #F0E8DC; }
+    .diary-toolbar button:hover { background: #EDE4D6; }
+    .mode-switch-btn.active { background: #A68B5B; color: #fff; border-color: #A68B5B; }
+    .items-table th, .items-table td { padding: 10px 12px; border-bottom: 1px solid #E8DDD0; text-align: left; font-size: 13px; }
+    .items-table th { background: #F0E8DC; color: #6B5344; font-weight: 600; }
+    .items-table tr:hover td { background: #FAF7F2; }
+    .cloud-status { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #F0E8DC; color: #6B5344; }
+  </style>
+  <script src="https://static.cloudbase.net/cloudbase-js-sdk/2.9.1/cloudbase.full.js"></script>
+</head>
+<body class="bg-surface text-ink min-h-screen">
+
+  <!-- Header -->
+  <header class="border-b border-[#E8DDD0] bg-[#FFFCF8]/90 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-[1600px] mx-auto px-6 py-4 flex items-center justify-between gap-4">
+      <h1 class="text-xl font-semibold tracking-tight">个人管理系统</h1>
+      <span id="cloud-status" class="cloud-status">本地存储</span>
+      <nav class="flex gap-2" id="main-tabs">
+        <button class="tab-btn active px-4 py-2 rounded-lg text-sm font-medium transition" data-tab="schedule">周历 / 日程</button>
+        <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-surface-muted text-ink-soft hover:bg-[#EDE4D6] transition" data-tab="notes">随手记</button>
+        <button class="tab-btn px-4 py-2 rounded-lg text-sm font-medium bg-surface-muted text-ink-soft hover:bg-[#EDE4D6] transition" data-tab="items">归物 + 记账</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-6 py-6">
+
+    <!-- ========== Panel 1: Schedule ========== -->
+    <section data-panel="schedule" class="active">
+      <!-- Toolbar -->
+      <div class="flex flex-wrap items-center gap-3 mb-4">
+        <div class="flex items-center gap-2">
+          <button id="prev-period" class="px-3 py-1.5 rounded-md border border-slate-200 hover:bg-slate-50 text-sm">←</button>
+          <span id="period-label" class="text-sm font-medium min-w-[200px] text-center"></span>
+          <button id="next-period" class="px-3 py-1.5 rounded-md border border-slate-200 hover:bg-slate-50 text-sm">→</button>
+          <button id="today-btn" class="px-3 py-1.5 rounded-md border border-slate-200 hover:bg-slate-50 text-sm text-accent">今天</button>
+        </div>
+        <div class="flex-1"></div>
+        <div class="relative w-72">
+          <input id="global-search" type="search" placeholder="全局搜索（待做 / 已做 / 辅助索引）"
+            class="w-full pl-3 pr-8 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent" />
+          <span class="absolute right-2 top-2 text-ink-faint text-xs">⌕</span>
+        </div>
+        <button id="toggle-month" class="px-3 py-1.5 rounded-md border border-accent text-accent text-sm hover:bg-accent-light">
+          月历缩略图
+        </button>
+        <div class="hidden lg:flex items-center gap-1 text-[10px] text-ink-faint ml-1">
+          <span class="tag-off px-1 rounded">法定假</span>
+          <span class="tag-work px-1 rounded">调休班</span>
+          <span class="tag-trad px-1 rounded">传统</span>
+          <span class="tag-mem px-1 rounded">纪念日</span>
+        </div>
+      </div>
+
+      <!-- Search results -->
+      <div id="search-results" class="hidden mb-4 p-4 bg-amber-50 border border-amber-200 rounded-xl text-sm"></div>
+
+      <!-- Month mini view -->
+      <div id="month-view" class="hidden mb-4 p-4 bg-[#FFFCF8]/90 border border-[#E8DDD0] rounded-2xl shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <span id="month-view-label" class="font-medium"></span>
+          <button id="close-month" class="text-sm text-ink-soft hover:text-ink">关闭</button>
+        </div>
+        <div id="month-grid" class="grid grid-cols-7 gap-1 text-sm"></div>
+        <div class="flex gap-3 mt-2 text-[10px] text-ink-faint">
+          <span><span class="text-blue-600">■</span> 待做</span>
+          <span><span class="text-gray-500">■</span> 已做</span>
+        </div>
+      </div>
+
+      <!-- Week calendar -->
+      <div id="week-view" class="grid grid-cols-7 gap-3"></div>
+
+      <!-- Day detail (click from week) -->
+      <div id="day-detail-view" class="hidden">
+        <button id="back-to-week" class="mb-4 px-3 py-1.5 rounded-md border border-slate-200 hover:bg-slate-50 text-sm text-ink-soft">← 返回周视图</button>
+        <div id="day-detail-header" class="mb-4"></div>
+        <div id="day-detail-body" class="bg-[#FFFCF8] border border-[#E8DDD0] rounded-2xl overflow-hidden min-h-[520px] shadow-sm"></div>
+      </div>
+    </section>
+
+    <!-- ========== Panel 2: Notes ========== -->
+    <section data-panel="notes">
+      <div class="max-w-3xl mx-auto notes-panel rounded-2xl p-4 border border-[#E8DDD0]">
+        <div id="notes-list" class="h-[calc(100vh-260px)] overflow-y-auto scrollbar-thin space-y-3 mb-4 p-2 flex flex-col"></div>
+        <div class="border border-[#E8DDD0] rounded-2xl bg-[#FFFCF8]/90 p-3 shadow-sm">
+          <textarea id="note-input" rows="2" placeholder="写点什么…"
+            class="w-full resize-none text-xs border-0 focus:outline-none focus:ring-0 p-2 font-serif" style="font-family: SimSun, '宋体', STSong, serif;"></textarea>
+          <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+            <div class="flex gap-2">
+              <label class="cursor-pointer px-2 py-1 text-xs rounded-md bg-surface-muted hover:bg-slate-200">
+                图片<input type="file" id="note-image" accept="image/*" class="hidden" />
+              </label>
+              <button id="note-link-btn" class="px-2 py-1 text-xs rounded-md bg-surface-muted hover:bg-slate-200">链接</button>
+            </div>
+            <button id="note-send" class="px-4 py-1.5 bg-accent text-white text-sm rounded-lg hover:bg-accent-hover">发送</button>
+          </div>
+          <div id="note-preview" class="hidden mt-2 text-xs text-ink-soft"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== Panel 3: Items + Accounting ========== -->
+    <section data-panel="items">
+      <div class="grid grid-cols-1 xl:grid-cols-5 gap-6">
+        <!-- 归物本 -->
+        <div class="xl:col-span-3 bg-[#FFFCF8] border border-[#E8DDD0] rounded-2xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-lg font-semibold">归物本</h2>
+            <button id="add-item-btn" type="button" class="px-4 py-2 bg-accent text-white text-sm rounded-lg hover:bg-accent-hover">+ 新增物品</button>
+          </div>
+          <div class="grid grid-cols-3 gap-3 mb-4 text-sm">
+            <div class="px-3 py-2 bg-surface-muted rounded-lg">总物品数：<strong id="items-count">0</strong> 件</div>
+            <div class="px-3 py-2 bg-surface-muted rounded-lg">总花费：<strong id="items-total">¥0</strong></div>
+            <div class="px-3 py-2 bg-surface-muted rounded-lg">平均价格：<strong id="items-avg">¥0</strong></div>
+          </div>
+          <div id="items-type-stats" class="flex flex-wrap gap-2 mb-4 text-sm"></div>
+          <div class="overflow-x-auto max-h-[480px] overflow-y-auto scrollbar-thin border border-[#E8DDD0] rounded-xl">
+            <table class="items-table w-full">
+              <thead class="sticky top-0 z-10">
+                <tr>
+                  <th>物品名称</th><th>类型</th><th>购买时间</th><th>价格</th><th>使用时间</th><th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="items-list"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 记账 -->
+        <div class="xl:col-span-2 bg-[#FFFCF8] border border-[#E8DDD0] rounded-2xl p-5 shadow-sm">
+          <h2 class="text-lg font-semibold mb-4">轻量记账</h2>
+          <p class="text-xs text-ink-soft mb-3">与归物分开记录日常收支（餐饮、交通等）</p>
+          <form id="expense-form" class="grid grid-cols-4 gap-2 mb-4">
+            <select name="type" class="px-3 py-2 text-sm border border-slate-200 rounded-lg">
+              <option value="expense">支出</option>
+              <option value="income">收入</option>
+            </select>
+            <input name="amount" type="number" step="0.01" min="0" required placeholder="金额" class="px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+            <input name="date" type="date" required class="px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+            <input name="note" placeholder="备注" class="px-3 py-2 text-sm border border-slate-200 rounded-lg" />
+            <button type="submit" class="col-span-4 py-2 bg-accent text-white text-sm rounded-lg hover:bg-accent-hover">记一笔</button>
+          </form>
+          <div class="flex gap-4 mb-4 text-sm">
+            <div class="px-3 py-2 bg-red-50 rounded-lg text-red-700">支出：<strong id="exp-total">¥0</strong></div>
+            <div class="px-3 py-2 bg-green-50 rounded-lg text-green-700">收入：<strong id="inc-total">¥0</strong></div>
+            <div class="px-3 py-2 bg-surface-muted rounded-lg">结余：<strong id="balance">¥0</strong></div>
+          </div>
+          <div id="expense-list" class="space-y-2 max-h-[400px] overflow-y-auto scrollbar-thin"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal -->
+  <div id="modal" class="fixed inset-0 bg-black/40 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6" id="modal-content"></div>
+  </div>
+
+  <!-- Day detail uses wider modal for done editor -->
+  <style>#modal-content.modal-wide { max-width: 42rem; }</style>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ─── CloudBase 配置（填入环境 ID 后启用云端；留空则使用 localStorage） ───
+    const CLOUDBASE_ENV = 'life-d8gzn3qc19a023018';
+    const COLLECTIONS = { items: 'pm_items', schedule: 'pm_schedule_days', notes: 'pm_notes', expenses: 'pm_expenses' };
+    const ITEM_TYPES = ['电子产品', '家居', '服饰', '食品', '书籍', '其他'];
+    const TYPE_ICONS = { '电子产品': '📱', '家居': '🏠', '服饰': '👔', '食品': '🍎', '书籍': '📚', '其他': '📦' };
+
+    let cloudApp = null, cloudDb = null, itemsCache = [];
+
+    // ─── Storage ───
+    const KEYS = { schedule: 'pm_schedule', notes: 'pm_notes', items: 'pm_items', expenses: 'pm_expenses' };
+
+    function load(key) {
+      try { return JSON.parse(localStorage.getItem(key)) ?? null; } catch { return null; }
+    }
+    function save(key, data) { localStorage.setItem(key, JSON.stringify(data)); }
+
+    function getSchedule() { return load(KEYS.schedule) || {}; }
+    function setSchedule(d) { save(KEYS.schedule, d); }
+    function getNotes() { return load(KEYS.notes) || []; }
+    function setNotes(d) { save(KEYS.notes, d); }
+    function getExpenses() { return load(KEYS.expenses) || []; }
+    function setExpenses(d) { save(KEYS.expenses, d); }
+
+    function normalizeItem(it) {
+      return {
+        _id: it._id || it.id || uid(),
+        name: it.name || '',
+        type: it.type || '其他',
+        buyDate: it.buyDate || it.date || fmtDate(new Date()),
+        price: +(it.price || 0),
+        createAt: it.createAt || Date.now(),
+        updateAt: it.updateAt || Date.now(),
+      };
+    }
+
+    function getItemsLocal() { return (load(KEYS.items) || []).map(normalizeItem); }
+    function setItemsLocal(list) { save(KEYS.items, list); }
+
+    async function initCloudBase() {
+      const el = document.getElementById('cloud-status');
+      // 迁移旧 localStorage 字段 date → buyDate
+      const legacy = load(KEYS.items);
+      if (legacy?.length && !legacy[0].buyDate) {
+        setItemsLocal(legacy.map(normalizeItem));
+      }
+      if (!CLOUDBASE_ENV || typeof cloudbase === 'undefined') {
+        itemsCache = getItemsLocal();
+        if (el) el.textContent = '本地存储';
+        return;
+      }
+      try {
+        cloudApp = cloudbase.init({ env: CLOUDBASE_ENV });
+        await cloudApp.auth().signInAnonymously();
+        cloudDb = cloudApp.database();
+        if (el) el.textContent = 'CloudBase 已连接';
+        await migrateLocalItemsToCloud();
+        await loadItemsFromCloud();
+      } catch (e) {
+        console.warn('CloudBase 连接失败，使用本地存储', e);
+        itemsCache = getItemsLocal();
+        if (el) el.textContent = '本地存储（云端未连接）';
+      }
+    }
+
+    async function migrateLocalItemsToCloud() {
+      if (!cloudDb) return;
+      const local = getItemsLocal();
+      if (!local.length) return;
+      const { total } = await cloudDb.collection(COLLECTIONS.items).count();
+      if (total > 0) return;
+      for (const it of local) {
+        const { _id, ...data } = normalizeItem(it);
+        await cloudDb.collection(COLLECTIONS.items).add({
+          data: { name: data.name, type: data.type, buyDate: data.buyDate, price: data.price, createAt: data.createAt, updateAt: data.updateAt }
+        });
+      }
+    }
+
+    async function loadItemsFromCloud() {
+      if (!cloudDb) { itemsCache = getItemsLocal(); renderItems(); return; }
+      const res = await cloudDb.collection(COLLECTIONS.items).orderBy('buyDate', 'desc').get();
+      itemsCache = res.data.map(d => normalizeItem({ _id: d._id, ...d }));
+      renderItems();
+    }
+
+    async function saveItemToCloud(item, isNew) {
+      const now = Date.now();
+      const data = { name: item.name, type: item.type, buyDate: item.buyDate, price: item.price, updateAt: now };
+      if (cloudDb) {
+        if (isNew) {
+          data.createAt = now;
+          const res = await cloudDb.collection(COLLECTIONS.items).add({ data });
+          return normalizeItem({ _id: res.id || res._id, ...data, createAt: now });
+        }
+        await cloudDb.collection(COLLECTIONS.items).doc(item._id).update({ data });
+        return normalizeItem({ ...item, ...data });
+      }
+      const list = getItemsLocal();
+      if (isNew) {
+        const n = normalizeItem({ ...item, ...data, createAt: now, _id: uid() });
+        list.push(n);
+        setItemsLocal(list);
+        return n;
+      }
+      const idx = list.findIndex(x => x._id === item._id);
+      if (idx >= 0) list[idx] = normalizeItem({ ...list[idx], ...item, ...data });
+      setItemsLocal(list);
+      return list[idx];
+    }
+
+    async function deleteItemFromCloud(id) {
+      if (cloudDb) await cloudDb.collection(COLLECTIONS.items).doc(id).remove();
+      else setItemsLocal(getItemsLocal().filter(x => x._id !== id));
+      itemsCache = itemsCache.filter(x => x._id !== id);
+    }
+
+    function calcUsageDuration(buyDateStr) {
+      if (!buyDateStr) return '—';
+      const buy = new Date(buyDateStr + 'T00:00:00');
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      buy.setHours(0, 0, 0, 0);
+      const diffDays = Math.floor((now - buy) / 86400000);
+      if (diffDays < 0) return '未购买';
+      if (diffDays < 60) return `${diffDays}天`;
+      let years = now.getFullYear() - buy.getFullYear();
+      let months = now.getMonth() - buy.getMonth();
+      if (now.getDate() < buy.getDate()) months--;
+      if (months < 0) { years--; months += 12; }
+      if (years === 0) return `${months}个月`;
+      if (months === 0) return `${years}年`;
+      return `${years}年${months}个月`;
+    }
+
+    function typeOptionsHtml(selected) {
+      return ITEM_TYPES.map(t => `<option value="${t}" ${t === selected ? 'selected' : ''}>${TYPE_ICONS[t]} ${t}</option>`).join('');
+    }
+
+    function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+    // ─── Date utils ───
+    const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function fmtDate(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+    function fmtDisplay(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+    function fmtDateTime(ts) {
+      const d = new Date(ts);
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+    function fmtFullDate(d) {
+      return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
+    }
+    function fmtFullDateStr(dateStr) {
+      const [y, m, day] = dateStr.split('-').map(Number);
+      const d = new Date(y, m - 1, day);
+      const wd = d.getDay() === 0 ? 6 : d.getDay() - 1;
+      return `${y}年${m}月${day}日 ${WEEKDAYS[wd]}`;
+    }
+
+    // ─── 中国节假日 / 调休（2024–2027，国务院安排 + 常见节日） ───
+    const TAG_CLASS = { off: 'tag-off', work: 'tag-work', trad: 'tag-trad', mem: 'tag-mem' };
+
+    function buildCalendarMarks() {
+      const marks = {};
+      function add(date, label, type) {
+        if (!marks[date]) marks[date] = [];
+        if (!marks[date].some(x => x.label === label)) marks[date].push({ label, type });
+      }
+
+      // 固定公历纪念日（每年）
+      const fixedMem = [
+        ['01-01', '元旦', 'off'],
+        ['03-08', '妇女节', 'mem'],
+        ['03-12', '植树节', 'mem'],
+        ['05-01', '劳动节', 'off'],
+        ['05-04', '青年节', 'mem'],
+        ['06-01', '儿童节', 'mem'],
+        ['07-01', '建党节', 'mem'],
+        ['08-01', '建军节', 'mem'],
+        ['09-10', '教师节', 'mem'],
+        ['10-01', '国庆节', 'off'],
+        ['12-25', '圣诞节', 'mem'],
+      ];
+      for (let y = 2024; y <= 2027; y++) {
+        fixedMem.forEach(([md, label, type]) => add(`${y}-${md}`, label, type));
+      }
+
+      // 农历节日（按年查表）
+      const lunar = {
+        2024: { chuxi: '02-09', chunjie: '02-10', yuanxiao: '02-24', duanwu: '06-10', qixi: '08-10', zhongqiu: '09-17', chongyang: '10-11' },
+        2025: { chuxi: '01-28', chunjie: '01-29', yuanxiao: '02-12', duanwu: '05-31', qixi: '08-29', zhongqiu: '10-06', chongyang: '10-29' },
+        2026: { chuxi: '02-16', chunjie: '02-17', yuanxiao: '03-03', duanwu: '06-19', qixi: '08-19', zhongqiu: '09-25', chongyang: '10-18' },
+        2027: { chuxi: '02-05', chunjie: '02-06', yuanxiao: '02-20', duanwu: '06-09', qixi: '08-08', zhongqiu: '09-15', chongyang: '10-08' },
+      };
+      Object.entries(lunar).forEach(([y, f]) => {
+        add(`${y}-${f.chuxi}`, '除夕', 'trad');
+        add(`${y}-${f.chunjie}`, '春节', 'trad');
+        add(`${y}-${f.yuanxiao}`, '元宵节', 'trad');
+        add(`${y}-${f.duanwu}`, '端午节', 'trad');
+        add(`${y}-${f.qixi}`, '七夕', 'trad');
+        add(`${y}-${f.zhongqiu}`, '中秋节', 'trad');
+        add(`${y}-${f.chongyang}`, '重阳节', 'trad');
+      });
+
+      // 2024 国务院放假 / 调休
+      ['2024-02-10','2024-02-11','2024-02-12','2024-02-13','2024-02-14','2024-02-15','2024-02-16','2024-02-17'].forEach(d => add(d, '春节假', 'off'));
+      ['2024-04-04','2024-04-05','2024-04-06'].forEach(d => add(d, '清明假', 'off'));
+      ['2024-05-01','2024-05-02','2024-05-03','2024-05-04','2024-05-05'].forEach(d => add(d, '劳动假', 'off'));
+      ['2024-06-10'].forEach(d => add(d, '端午假', 'off'));
+      ['2024-09-15','2024-09-16','2024-09-17'].forEach(d => add(d, '中秋假', 'off'));
+      ['2024-10-01','2024-10-02','2024-10-03','2024-10-04','2024-10-05','2024-10-06','2024-10-07'].forEach(d => add(d, '国庆假', 'off'));
+      ['2024-02-04','2024-02-18','2024-04-07','2024-04-28','2024-05-11','2024-09-14','2024-09-29','2024-10-12'].forEach(d => add(d, '调休上班', 'work'));
+
+      // 2025
+      ['2025-01-28','2025-01-29','2025-01-30','2025-01-31','2025-02-01','2025-02-02','2025-02-03','2025-02-04'].forEach(d => add(d, '春节假', 'off'));
+      ['2025-04-04','2025-04-05','2025-04-06'].forEach(d => add(d, '清明假', 'off'));
+      ['2025-05-01','2025-05-02','2025-05-03','2025-05-04','2025-05-05'].forEach(d => add(d, '劳动假', 'off'));
+      ['2025-05-31','2025-06-01','2025-06-02'].forEach(d => add(d, '端午假', 'off'));
+      ['2025-10-01','2025-10-02','2025-10-03','2025-10-04','2025-10-05','2025-10-06','2025-10-07','2025-10-08'].forEach(d => add(d, '国庆中秋假', 'off'));
+      ['2025-01-26','2025-02-08','2025-04-27','2025-09-28','2025-10-11'].forEach(d => add(d, '调休上班', 'work'));
+
+      // 2026
+      ['2026-01-01','2026-01-02','2026-01-03'].forEach(d => add(d, '元旦假', 'off'));
+      ['2026-02-15','2026-02-16','2026-02-17','2026-02-18','2026-02-19','2026-02-20','2026-02-21','2026-02-22','2026-02-23'].forEach(d => add(d, '春节假', 'off'));
+      ['2026-04-04','2026-04-05','2026-04-06'].forEach(d => add(d, '清明假', 'off'));
+      ['2026-05-01','2026-05-02','2026-05-03','2026-05-04','2026-05-05'].forEach(d => add(d, '劳动假', 'off'));
+      ['2026-06-19','2026-06-20','2026-06-21'].forEach(d => add(d, '端午假', 'off'));
+      ['2026-09-25','2026-09-26','2026-09-27'].forEach(d => add(d, '中秋假', 'off'));
+      ['2026-10-01','2026-10-02','2026-10-03','2026-10-04','2026-10-05','2026-10-06','2026-10-07'].forEach(d => add(d, '国庆假', 'off'));
+      ['2026-02-14','2026-02-28','2026-04-26','2026-09-20','2026-10-10'].forEach(d => add(d, '调休上班', 'work'));
+
+      // 2027（预估，待国务院正式通知后可更新）
+      ['2027-02-05','2027-02-06','2027-02-07','2027-02-08','2027-02-09','2027-02-10','2027-02-11'].forEach(d => add(d, '春节假', 'off'));
+      ['2027-04-03','2027-04-04','2027-04-05'].forEach(d => add(d, '清明假', 'off'));
+      ['2027-05-01','2027-05-02','2027-05-03','2027-05-04','2027-05-05'].forEach(d => add(d, '劳动假', 'off'));
+      ['2027-06-09','2027-06-10','2027-06-11'].forEach(d => add(d, '端午假', 'off'));
+      ['2027-09-15','2027-09-16','2027-09-17'].forEach(d => add(d, '中秋假', 'off'));
+      ['2027-10-01','2027-10-02','2027-10-03','2027-10-04','2027-10-05','2027-10-06','2027-10-07'].forEach(d => add(d, '国庆假', 'off'));
+
+      return marks;
+    }
+    const CALENDAR_MARKS = buildCalendarMarks();
+
+    function getDayMarks(dateStr) {
+      return CALENDAR_MARKS[dateStr] || [];
+    }
+
+    function renderHolidayTags(dateStr, size = 'xs') {
+      const marks = getDayMarks(dateStr);
+      if (!marks.length) return '';
+      const cls = size === 'xs' ? 'text-[9px] px-1 py-0.5' : 'text-[10px] px-1.5 py-0.5';
+      return `<div class="flex flex-wrap gap-0.5 mt-1">${marks.map(m =>
+        `<span class="${cls} rounded ${TAG_CLASS[m.type] || 'tag-mem'}">${esc(m.label)}</span>`
+      ).join('')}</div>`;
+    }
+
+    function isLegalOffDay(dateStr) {
+      return getDayMarks(dateStr).some(m => m.type === 'off');
+    }
+
+    function isAdjustWorkDay(dateStr) {
+      return getDayMarks(dateStr).some(m => m.type === 'work');
+    }
+
+    function startOfWeek(date) {
+      const d = new Date(date);
+      const day = d.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      d.setHours(0, 0, 0, 0);
+      return d;
+    }
+
+    function getWeekDates(anchor) {
+      const start = startOfWeek(anchor);
+      return Array.from({ length: 7 }, (_, i) => {
+        const d = new Date(start);
+        d.setDate(start.getDate() + i);
+        return d;
+      });
+    }
+
+    function isSameDay(a, b) {
+      return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    }
+
+    function getDayData(dateStr) {
+      const s = getSchedule();
+      if (!s[dateStr]) s[dateStr] = { todos: [], done: [], mode: 'outline', diaryContent: '', undoStack: [] };
+      const d = s[dateStr];
+      if (!d.todos) d.todos = [];
+      if (!d.done) d.done = [];
+      if (!d.mode) d.mode = d.done.length ? 'outline' : 'diary';
+      if (d.diaryContent == null) d.diaryContent = '';
+      if (!d.undoStack) d.undoStack = [];
+      return d;
+    }
+
+    async function persistDay(dateStr, data, skipCloud) {
+      const s = getSchedule();
+      s[dateStr] = data;
+      setSchedule(s);
+      if (cloudDb && !skipCloud) {
+        try {
+          const payload = {
+            date: dateStr, mode: data.mode, diaryContent: data.diaryContent || '',
+            todos: data.todos || [], done: data.done || [], updateAt: Date.now()
+          };
+          const q = await cloudDb.collection(COLLECTIONS.schedule).where({ date: dateStr }).get();
+          if (q.data.length) await cloudDb.collection(COLLECTIONS.schedule).doc(q.data[0]._id).update({ data: payload });
+          else await cloudDb.collection(COLLECTIONS.schedule).add({ data: { ...payload, createAt: Date.now() } });
+        } catch (e) { console.warn('日程云端同步失败', e); }
+      }
+    }
+
+    function pushUndo(dateStr) {
+      const data = getDayData(dateStr);
+      data.undoStack = data.undoStack || [];
+      data.undoStack.push(JSON.stringify({ done: data.done, diaryContent: data.diaryContent }));
+      if (data.undoStack.length > 30) data.undoStack.shift();
+      persistDay(dateStr, data, true);
+    }
+
+    function undoDay(dateStr) {
+      const data = getDayData(dateStr);
+      if (!data.undoStack?.length) return false;
+      const prev = JSON.parse(data.undoStack.pop());
+      data.done = prev.done;
+      if (prev.diaryContent != null) data.diaryContent = prev.diaryContent;
+      persistDay(dateStr, data);
+      refreshScheduleView();
+      return true;
+    }
+
+    // ─── State ───
+    let weekAnchor = new Date();
+    let monthAnchor = new Date();
+    let showMonthView = false;
+    let scheduleView = 'week'; // 'week' | 'day'
+    let selectedDate = null;
+    let pendingNoteImage = null;
+    let pendingNoteLink = null;
+
+    function refreshScheduleView() {
+      if (scheduleView === 'day' && selectedDate) renderDayDetail(selectedDate);
+      else renderWeek();
+      if (showMonthView) renderMonth();
+    }
+
+    // ─── Tabs ───
+    document.getElementById('main-tabs').addEventListener('click', e => {
+      const btn = e.target.closest('[data-tab]');
+      if (!btn) return;
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        b.classList.remove('active');
+        b.classList.add('bg-surface-muted', 'text-ink-soft');
+      });
+      btn.classList.add('active');
+      btn.classList.remove('bg-surface-muted', 'text-ink-soft');
+      document.querySelectorAll('[data-panel]').forEach(p => p.classList.remove('active'));
+      document.querySelector(`[data-panel="${btn.dataset.tab}"]`).classList.add('active');
+      if (btn.dataset.tab === 'notes') renderNotes(true);
+    });
+
+    // ─── Modal ───
+    const modal = document.getElementById('modal');
+    const modalContent = document.getElementById('modal-content');
+
+    function openModal(html) {
+      modalContent.innerHTML = html;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+    function closeModal() {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      modalContent.innerHTML = '';
+    }
+    modal.addEventListener('click', e => { if (e.target === modal) closeModal(); });
+
+    // ─── Schedule: Week View ───
+    function renderDayColumnContent(ds, compact) {
+      const dayData = getDayData(ds);
+      const todosHtml = dayData.todos.map(t => `
+        <div class="group flex items-start gap-1 mb-1.5" data-todo-id="${t.id}">
+          <input type="checkbox" class="todo-check mt-1 shrink-0" data-date="${ds}" data-id="${t.id}" />
+          <input type="text" value="${esc(t.text)}" data-date="${ds}" data-id="${t.id}"
+            class="todo-text flex-1 text-xs px-1.5 py-0.5 border border-transparent hover:border-slate-200 rounded focus:border-accent focus:outline-none bg-transparent w-full" />
+          <button class="todo-del opacity-0 group-hover:opacity-100 text-red-400 hover:text-red-600 text-xs shrink-0" data-date="${ds}" data-id="${t.id}">×</button>
+        </div>`).join('');
+
+      const doneHtml = dayData.done.map(entry => renderDoneCard(ds, entry)).join('');
+      const mode = dayData.mode || 'outline';
+      const isDiary = mode === 'diary';
+
+      if (compact) {
+        const todoPreview = dayData.todos.slice(0, 3);
+        const previewHtml = todoPreview.length
+          ? todoPreview.map(t => `<div class="text-[10px] text-ink-soft truncate">· ${esc(t.text)}</div>`).join('')
+          : '<p class="text-[10px] text-ink-faint">无待做</p>';
+        const moreTodos = dayData.todos.length > 3 ? `<div class="text-[9px] text-ink-faint">+${dayData.todos.length - 3} 项</div>` : '';
+        const modeLabel = isDiary ? '日记' : `${dayData.done.length} 条大纲`;
+        return `
+          <div class="p-2 flex-1 flex flex-col text-left">
+            <div class="text-[10px] font-medium text-ink-soft mb-1">待做 ${dayData.todos.length} · ${modeLabel}</div>
+            ${previewHtml}${moreTodos}
+          </div>`;
+      }
+
+      const contentPanel = isDiary ? `
+        <div class="diary-panel flex-1 flex flex-col min-h-0" data-date="${ds}">
+          <div class="diary-toolbar flex gap-1 mb-2 flex-wrap">
+            <button type="button" class="diary-cmd" data-cmd="bold" title="加粗"><b>B</b></button>
+            <button type="button" class="diary-cmd" data-cmd="italic" title="斜体"><i>I</i></button>
+            <button type="button" class="diary-cmd" data-cmd="underline" title="下划线"><u>U</u></button>
+            <button type="button" class="diary-cmd" data-cmd="insertUnorderedList" title="列表">• 列表</button>
+            <span class="text-[10px] text-ink-faint ml-auto self-center">自动保存</span>
+          </div>
+          <div class="diary-editor flex-1 overflow-y-auto scrollbar-thin" contenteditable="true" data-date="${ds}">${dayData.diaryContent || '<p><br></p>'}</div>
+        </div>` : `
+        <div class="outline-panel flex-1 overflow-y-auto scrollbar-thin space-y-1 done-list min-h-0" data-date="${ds}">
+          ${doneHtml || '<p class="text-xs text-ink-faint py-4">点击「+ 新主题」开始大纲记录</p>'}
+        </div>
+        <button class="add-done mt-2 w-full py-1.5 text-xs text-accent border border-dashed border-accent/40 rounded hover:bg-accent-light" data-date="${ds}">+ 新主题</button>`;
+
+      return `
+        <div class="flex flex-1 min-h-0">
+          <div class="w-1/3 border-r border-[#E8DDD0] p-3 flex flex-col">
+            <div class="text-xs font-medium text-ink-soft mb-2">待做列表</div>
+            <div class="flex-1 overflow-y-auto scrollbar-thin todo-list" data-date="${ds}">${todosHtml || '<p class="text-xs text-ink-faint">暂无待做</p>'}</div>
+            <button class="add-todo mt-2 w-full py-1.5 text-xs text-accent border border-dashed border-accent/40 rounded hover:bg-accent-light" data-date="${ds}">+ 添加待做</button>
+          </div>
+          <div class="w-2/3 p-3 flex flex-col min-h-0">
+            <div class="flex items-center gap-2 mb-2 flex-wrap">
+              <span class="text-xs font-medium text-ink-soft">日程记录</span>
+              <button type="button" class="content-mode-btn mode-switch-btn px-2 py-0.5 text-xs rounded border border-[#E8DDD0] ${isDiary ? 'active' : ''}" data-date="${ds}" data-mode="diary">日记模式</button>
+              <button type="button" class="content-mode-btn mode-switch-btn px-2 py-0.5 text-xs rounded border border-[#E8DDD0] ${!isDiary ? 'active' : ''}" data-date="${ds}" data-mode="outline">大纲模式</button>
+              ${!isDiary ? '<span class="text-[10px] text-ink-faint">Enter 新节点 · Tab 缩进 · Ctrl+Z 撤回</span>' : ''}
+            </div>
+            ${contentPanel}
+          </div>
+        </div>`;
+    }
+
+    function bindContentModeEvents(scope) {
+      scope.querySelectorAll('.content-mode-btn').forEach(btn => {
+        btn.onclick = () => {
+          const ds = btn.dataset.date;
+          const data = getDayData(ds);
+          if (data.mode === btn.dataset.mode) return;
+          if (data.mode === 'diary') {
+            const ed = scope.querySelector(`.diary-editor[data-date="${ds}"]`);
+            if (ed) data.diaryContent = ed.innerHTML;
+          }
+          pushUndo(ds);
+          data.mode = btn.dataset.mode;
+          persistDay(ds, data);
+          refreshScheduleView();
+        };
+      });
+
+      scope.querySelectorAll('.diary-editor').forEach(ed => {
+        let timer;
+        ed.oninput = () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            const data = getDayData(ed.dataset.date);
+            data.diaryContent = ed.innerHTML;
+            persistDay(ed.dataset.date, data);
+          }, 600);
+        };
+      });
+
+      scope.querySelectorAll('.diary-cmd').forEach(btn => {
+        btn.onclick = () => {
+          const panel = btn.closest('.diary-panel');
+          const ed = panel?.querySelector('.diary-editor');
+          if (ed) { ed.focus(); document.execCommand(btn.dataset.cmd, false, null); }
+        };
+      });
+    }
+
+    function renderWeek() {
+      scheduleView = 'week';
+      selectedDate = null;
+      document.getElementById('week-view').classList.remove('hidden');
+      document.getElementById('day-detail-view').classList.add('hidden');
+
+      const dates = getWeekDates(weekAnchor);
+      const start = dates[0], end = dates[6];
+      const sy = start.getFullYear(), ey = end.getFullYear();
+      document.getElementById('period-label').textContent = sy === ey
+        ? `${sy}年 ${fmtDisplay(start)} ~ ${fmtDisplay(end)}`
+        : `${fmtDisplay(start)} ~ ${fmtDisplay(end)}`;
+
+      const container = document.getElementById('week-view');
+      const today = new Date();
+
+      container.innerHTML = dates.map((d, i) => {
+        const ds = fmtDate(d);
+        const isToday = isSameDay(d, today);
+        const isOff = isLegalOffDay(ds);
+        const isWork = isAdjustWorkDay(ds);
+        const headerBg = isToday ? 'bg-accent-light' : isOff ? 'bg-red-50' : isWork ? 'bg-slate-100' : 'bg-surface-muted';
+
+        return `
+          <div class="day-col flex flex-col bg-[#FFFCF8] border ${isToday ? 'border-accent ring-1 ring-accent/25' : isOff ? 'border-red-200' : 'border-[#E8DDD0]'} rounded-2xl overflow-hidden shadow-sm">
+            <button type="button" class="day-header w-full text-left px-3 py-2 border-b border-slate-100 ${headerBg}" data-open-day="${ds}">
+              <div class="text-xs text-ink-soft">${WEEKDAYS[i]}</div>
+              <div class="font-semibold text-sm">${fmtFullDate(d)}</div>
+              ${renderHolidayTags(ds)}
+              <div class="text-[10px] text-accent mt-1 opacity-80">点击查看详情 →</div>
+            </button>
+            <div class="flex flex-1 min-h-0 cursor-pointer day-preview" data-open-day="${ds}">
+              ${renderDayColumnContent(ds, true)}
+            </div>
+          </div>`;
+      }).join('');
+
+      document.querySelectorAll('[data-open-day]').forEach(el => {
+        el.onclick = e => {
+          e.stopPropagation();
+          openDayDetail(el.dataset.openDay);
+        };
+      });
+    }
+
+    function openDayDetail(dateStr) {
+      scheduleView = 'day';
+      selectedDate = dateStr;
+      document.getElementById('week-view').classList.add('hidden');
+      document.getElementById('day-detail-view').classList.remove('hidden');
+      renderDayDetail(dateStr);
+    }
+
+    function renderDayDetail(dateStr) {
+      selectedDate = dateStr;
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const today = new Date();
+      const isToday = isSameDay(dt, today);
+      const marks = getDayMarks(dateStr);
+      const dayData = getDayData(dateStr);
+
+      document.getElementById('period-label').textContent = fmtFullDateStr(dateStr);
+
+      document.getElementById('day-detail-header').innerHTML = `
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div class="text-2xl font-bold ${isToday ? 'text-accent' : ''}">${fmtFullDateStr(dateStr)}</div>
+            <div class="text-sm text-ink-soft mt-0.5">${dateStr}${isToday ? ' · 今天' : ''}</div>
+            ${renderHolidayTags(dateStr, 'sm')}
+            ${marks.length ? '' : '<p class="text-xs text-ink-faint mt-1">无特殊节假日标注</p>'}
+          </div>
+          <div class="flex gap-2 text-sm">
+            <span class="px-2 py-1 rounded bg-surface-muted">待做 ${dayData.todos.length}</span>
+            <span class="px-2 py-1 rounded bg-surface-muted">${dayData.mode === 'diary' ? '日记模式' : `大纲 ${dayData.done.length} 主题`}</span>
+          </div>
+        </div>`;
+
+      document.getElementById('day-detail-body').innerHTML = renderDayColumnContent(dateStr, false);
+      bindDayEvents(document.getElementById('day-detail-body'));
+      bindContentModeEvents(document.getElementById('day-detail-body'));
+    }
+
+    document.getElementById('back-to-week').onclick = () => renderWeek();
+
+    function normalizeDoneEntry(entry) {
+      if (entry.outline && entry.outline.length) return entry;
+      const outline = [];
+      if (entry.title) outline.push({ id: uid(), text: entry.title, level: 0, type: 'text' });
+      if (entry.detail) {
+        entry.detail.split('\n').forEach(line => {
+          const t = line.trim();
+          if (t) outline.push({ id: uid(), text: t, level: entry.title ? 1 : 0, type: 'text' });
+        });
+      }
+      if (entry.note && !String(entry.note).includes('由待做完成转入')) {
+        outline.push({ id: uid(), text: entry.note, level: 0, type: 'text' });
+      }
+      if (!outline.length) outline.push({ id: uid(), text: '新记录', level: 0, type: 'text' });
+      return { id: entry.id, outline, attachments: entry.attachments || [] };
+    }
+
+    function getDoneSummary(entry) {
+      const e = normalizeDoneEntry(entry);
+      const n = e.outline.find(x => x.text && x.text.trim());
+      return n ? n.text.trim() : '已做';
+    }
+
+    function getDoneSearchText(entry) {
+      return normalizeDoneEntry(entry).outline.map(n => n.text || n.tableData || '').join(' ');
+    }
+
+    function parseCsvTable(csv) {
+      if (!csv || !csv.trim()) return [];
+      return csv.trim().split('\n').map(row => row.split(',').map(c => c.trim()));
+    }
+
+    function renderTableHtml(csv) {
+      const rows = parseCsvTable(csv);
+      if (!rows.length) return '<span class="text-ink-faint text-xs">空表格</span>';
+      const [head, ...body] = rows;
+      return `<table class="mubu-table"><thead><tr>${head.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${body.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    }
+
+    function renderMubuNode(dateStr, entryId, node, idx) {
+      const indent = node.level * 22;
+      if (node.type === 'table') {
+        return `
+          <div class="mubu-node" style="margin-left:${indent}px" data-node-id="${node.id}" data-node-idx="${idx}">
+            <span class="mubu-dot"></span>
+            <div class="mubu-table-wrap">${renderTableHtml(node.tableData || '')}</div>
+            <button class="edit-table-node text-[10px] text-accent shrink-0 mt-1" data-date="${dateStr}" data-entry="${entryId}" data-node="${node.id}">编辑</button>
+          </div>`;
+      }
+      return `
+        <div class="mubu-node" style="margin-left:${indent}px" data-node-id="${node.id}" data-node-idx="${idx}">
+          <span class="mubu-dot"></span>
+          <input type="text" class="mubu-text" value="${esc(node.text)}" placeholder="输入内容…"
+            data-date="${dateStr}" data-entry="${entryId}" data-node="${node.id}" data-level="${node.level}" />
+        </div>`;
+    }
+
+    function renderDoneCard(dateStr, entry) {
+      entry = normalizeDoneEntry(entry);
+      const attHtml = (entry.attachments || []).map(a => {
+        if (a.type === 'image') {
+          return `<div class="attach-preview mt-1 ml-5">
+            <img src="${a.dataUrl}" alt="${esc(a.name)}" class="rounded border border-[#E8DDD0]" />
+            ${a.keyword ? `<span class="text-[9px] text-amber-700">辅助索引: ${esc(a.keyword)}</span>` : ''}
+          </div>`;
+        }
+        if (a.type === 'table') {
+          return `<div class="mt-1 ml-5 px-2 py-1 bg-surface-muted rounded text-[10px] border border-[#E8DDD0]">
+            📊 ${esc(a.name)} ${a.summary ? `<span class="text-amber-700">[${esc(a.summary)}]</span>` : ''}
+          </div>`;
+        }
+        return `<div class="mt-1 ml-5 px-2 py-1 bg-surface-muted rounded text-[10px] border border-[#E8DDD0]">📎 ${esc(a.name)}</div>`;
+      }).join('');
+
+      const nodesHtml = entry.outline.map((n, i) => renderMubuNode(dateStr, entry.id, n, i)).join('');
+
+      return `
+        <div class="mubu-entry group py-2" data-done-id="${entry.id}">
+          ${nodesHtml}
+          ${attHtml}
+          <div class="flex gap-1.5 mt-2 ml-5 flex-wrap text-[10px]">
+            <button class="add-sibling-node text-accent hover:underline" data-date="${dateStr}" data-entry="${entry.id}">+ 同级节点</button>
+            <button class="add-child-node text-accent hover:underline" data-date="${dateStr}" data-entry="${entry.id}">+ 子节点</button>
+            <button class="add-table-node text-accent hover:underline" data-date="${dateStr}" data-entry="${entry.id}">+ 表格</button>
+            <button class="add-att-done text-ink-soft hover:text-accent" data-date="${dateStr}" data-entry="${entry.id}">附件</button>
+            <span class="text-ink-faint">|</span>
+            <button class="revert-done text-emerald-700 hover:underline" data-date="${dateStr}" data-id="${entry.id}">退回待做</button>
+            <button class="del-done text-red-500 hover:underline" data-date="${dateStr}" data-id="${entry.id}">删除主题</button>
+          </div>
+        </div>`;
+    }
+
+    function esc(s) {
+      if (!s) return '';
+      const d = document.createElement('div');
+      d.textContent = s;
+      return d.innerHTML;
+    }
+
+    function bindDayEvents(root) {
+      const scope = root || document;
+      bindContentModeEvents(scope);
+
+      scope.querySelectorAll('.add-todo').forEach(btn => {
+        btn.onclick = () => {
+          const ds = btn.dataset.date;
+          const data = getDayData(ds);
+          data.todos.push({ id: uid(), text: '新任务', done: false });
+          persistDay(ds, data);
+          refreshScheduleView();
+          setTimeout(() => {
+            const input = document.querySelector(`.todo-text[data-date="${ds}"][data-id="${data.todos[data.todos.length - 1].id}"]`);
+            if (input) { input.focus(); input.select(); }
+          }, 50);
+        };
+      });
+
+      scope.querySelectorAll('.todo-text').forEach(inp => {
+        inp.onchange = () => {
+          const ds = inp.dataset.date, id = inp.dataset.id;
+          const data = getDayData(ds);
+          const t = data.todos.find(x => x.id === id);
+          if (t) { t.text = inp.value; persistDay(ds, data); }
+        };
+        inp.onkeydown = e => { if (e.key === 'Enter') inp.blur(); };
+      });
+
+      scope.querySelectorAll('.todo-del').forEach(btn => {
+        btn.onclick = () => {
+          const ds = btn.dataset.date, id = btn.dataset.id;
+          const data = getDayData(ds);
+          data.todos = data.todos.filter(x => x.id !== id);
+          persistDay(ds, data);
+          refreshScheduleView();
+        };
+      });
+
+      scope.querySelectorAll('.todo-check').forEach(cb => {
+        cb.onclick = () => {
+          const ds = cb.dataset.date, id = cb.dataset.id;
+          const data = getDayData(ds);
+          const t = data.todos.find(x => x.id === id);
+          if (t) {
+            data.todos = data.todos.filter(x => x.id !== id);
+            pushUndo(ds);
+            data.done.unshift({
+              id: uid(),
+              outline: [{ id: uid(), text: t.text, level: 0, type: 'text' }],
+              attachments: []
+            });
+            persistDay(ds, data);
+            refreshScheduleView();
+          }
+        };
+      });
+
+      scope.querySelectorAll('.add-done').forEach(btn => {
+        btn.onclick = () => {
+          const ds = btn.dataset.date;
+          const data = getDayData(ds);
+          pushUndo(ds);
+          const nodeId = uid();
+          data.done.unshift({
+            id: uid(),
+            outline: [{ id: nodeId, text: '', level: 0, type: 'text' }],
+            attachments: []
+          });
+          persistDay(ds, data);
+          refreshScheduleView();
+          setTimeout(() => {
+            const inp = document.querySelector(`.mubu-text[data-date="${ds}"][data-node="${nodeId}"]`);
+            if (inp) inp.focus();
+          }, 50);
+        };
+      });
+
+      scope.querySelectorAll('.mubu-text').forEach(inp => {
+        const saveNode = () => {
+          const ds = inp.dataset.date, entryId = inp.dataset.entry, nodeId = inp.dataset.node;
+          const data = getDayData(ds);
+          const entry = data.done.find(x => x.id === entryId);
+          if (!entry) return;
+          entry = normalizeDoneEntry(entry);
+          const node = entry.outline.find(n => n.id === nodeId);
+          if (node) {
+            node.text = inp.value;
+            node.level = +inp.dataset.level || 0;
+            const idx = data.done.findIndex(x => x.id === entryId);
+            data.done[idx] = entry;
+            persistDay(ds, data);
+            if (showMonthView) renderMonth();
+          }
+        };
+        inp.onchange = saveNode;
+        inp.onblur = saveNode;
+        inp.onkeydown = e => {
+          const ds = inp.dataset.date, entryId = inp.dataset.entry, nodeId = inp.dataset.node;
+          const data = getDayData(ds);
+          const entry = data.done.find(x => x.id === entryId);
+          if (!entry) return;
+          const norm = normalizeDoneEntry(entry);
+          const idx = norm.outline.findIndex(n => n.id === nodeId);
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            pushUndo(ds);
+            const level = +inp.dataset.level || 0;
+            norm.outline.splice(idx + 1, 0, { id: uid(), text: '', level, type: 'text' });
+            data.done[data.done.findIndex(x => x.id === entryId)] = norm;
+            persistDay(ds, data);
+            refreshScheduleView();
+            setTimeout(() => {
+              const inputs = document.querySelectorAll(`.mubu-text[data-entry="${entryId}"]`);
+              if (inputs[idx + 1]) inputs[idx + 1].focus();
+            }, 50);
+          } else if (e.key === 'Tab') {
+            e.preventDefault();
+            pushUndo(ds);
+            const level = Math.max(0, Math.min(4, (+inp.dataset.level || 0) + (e.shiftKey ? -1 : 1)));
+            inp.dataset.level = level;
+            norm.outline[idx].level = level;
+            data.done[data.done.findIndex(x => x.id === entryId)] = norm;
+            persistDay(ds, data);
+            refreshScheduleView();
+          } else if (e.key === 'Backspace' && !inp.value && norm.outline.length > 1) {
+            e.preventDefault();
+            pushUndo(ds);
+            norm.outline.splice(idx, 1);
+            data.done[data.done.findIndex(x => x.id === entryId)] = norm;
+            persistDay(ds, data);
+            refreshScheduleView();
+          }
+        };
+      });
+
+      scope.querySelectorAll('.add-sibling-node').forEach(btn => {
+        btn.onclick = () => addOutlineNode(btn.dataset.date, btn.dataset.entry, 'sibling');
+      });
+      scope.querySelectorAll('.add-child-node').forEach(btn => {
+        btn.onclick = () => addOutlineNode(btn.dataset.date, btn.dataset.entry, 'child');
+      });
+      scope.querySelectorAll('.add-table-node').forEach(btn => {
+        btn.onclick = () => {
+          const csv = prompt('粘贴表格（CSV 格式，逗号分隔）', '列1,列2\n内容A,内容B');
+          if (csv === null) return;
+          const ds = btn.dataset.date, entryId = btn.dataset.entry;
+          const data = getDayData(ds);
+          const entry = normalizeDoneEntry(data.done.find(x => x.id === entryId));
+          const last = entry.outline[entry.outline.length - 1];
+          entry.outline.push({ id: uid(), tableData: csv, level: last ? last.level : 0, type: 'table', text: '' });
+          data.done[data.done.findIndex(x => x.id === entryId)] = entry;
+          persistDay(ds, data);
+          refreshScheduleView();
+        };
+      });
+      scope.querySelectorAll('.edit-table-node').forEach(btn => {
+        btn.onclick = () => {
+          const ds = btn.dataset.date, entryId = btn.dataset.entry, nodeId = btn.dataset.node;
+          const data = getDayData(ds);
+          const entry = normalizeDoneEntry(data.done.find(x => x.id === entryId));
+          const node = entry.outline.find(n => n.id === nodeId);
+          if (!node) return;
+          const csv = prompt('编辑表格（CSV）', node.tableData || '');
+          if (csv === null) return;
+          node.tableData = csv;
+          data.done[data.done.findIndex(x => x.id === entryId)] = entry;
+          persistDay(ds, data);
+          refreshScheduleView();
+        };
+      });
+      scope.querySelectorAll('.add-att-done').forEach(btn => {
+        btn.onclick = () => openAttachmentEditor(btn.dataset.date, btn.dataset.entry);
+      });
+
+      scope.querySelectorAll('.revert-done').forEach(btn => {
+        btn.onclick = () => {
+          const ds = btn.dataset.date, id = btn.dataset.id;
+          const data = getDayData(ds);
+          const entry = data.done.find(x => x.id === id);
+          if (!entry) return;
+          const text = getDoneSummary(entry);
+          data.todos.push({ id: uid(), text, done: false });
+          data.done = data.done.filter(x => x.id !== id);
+          persistDay(ds, data);
+          refreshScheduleView();
+        };
+      });
+
+      scope.querySelectorAll('.del-done').forEach(btn => {
+        btn.onclick = () => {
+          if (!confirm('确定删除这条记录？')) return;
+          const ds = btn.dataset.date, id = btn.dataset.id;
+          const data = getDayData(ds);
+          data.done = data.done.filter(x => x.id !== id);
+          persistDay(ds, data);
+          refreshScheduleView();
+        };
+      });
+    }
+
+    function addOutlineNode(dateStr, entryId, mode) {
+      const data = getDayData(dateStr);
+      const ei = data.done.findIndex(x => x.id === entryId);
+      if (ei < 0) return;
+      pushUndo(dateStr);
+      const entry = normalizeDoneEntry(data.done[ei]);
+      const last = entry.outline[entry.outline.length - 1];
+      const level = mode === 'child' ? Math.min(4, (last?.level || 0) + 1) : (last?.level || 0);
+      const newId = uid();
+      entry.outline.push({ id: newId, text: '', level, type: 'text' });
+      data.done[ei] = entry;
+      persistDay(dateStr, data);
+      refreshScheduleView();
+      setTimeout(() => {
+        const inp = document.querySelector(`.mubu-text[data-node="${newId}"]`);
+        if (inp) inp.focus();
+      }, 50);
+    }
+
+    function openAttachmentEditor(dateStr, entryId) {
+      const data = getDayData(dateStr);
+      const raw = data.done.find(x => x.id === entryId);
+      if (!raw) return;
+      const entry = normalizeDoneEntry(raw);
+      let attachments = [...(entry.attachments || [])];
+
+      openModal(`
+        <h3 class="font-semibold mb-4">附件 · ${getDoneSummary(entry)}</h3>
+        <div class="space-y-3 text-sm">
+          <div id="ed-attachments" class="space-y-2 mb-2">${renderAttachmentEditor(attachments)}</div>
+          <div class="flex flex-wrap gap-2">
+            <label class="cursor-pointer px-2 py-1 text-xs border border-[#E8DDD0] rounded hover:bg-surface-muted">
+              图片<input type="file" id="ed-add-image" accept="image/*" class="hidden" />
+            </label>
+            <label class="cursor-pointer px-2 py-1 text-xs border border-[#E8DDD0] rounded hover:bg-surface-muted">
+              表格<input type="file" id="ed-add-table" accept=".csv,.xlsx,.xls" class="hidden" />
+            </label>
+            <label class="cursor-pointer px-2 py-1 text-xs border border-[#E8DDD0] rounded hover:bg-surface-muted">
+              文件<input type="file" id="ed-add-file" class="hidden" />
+            </label>
+          </div>
+          <p class="text-[10px] text-amber-700">图片 / 表格可填写「辅助索引」供搜索</p>
+          <div class="flex gap-2 pt-2">
+            <button id="ed-save" class="flex-1 py-2 bg-accent text-white rounded-lg hover:bg-accent-hover">保存</button>
+            <button id="ed-cancel" class="px-4 py-2 border border-[#E8DDD0] rounded-lg hover:bg-surface-muted">取消</button>
+          </div>
+        </div>
+      `);
+
+      function refreshAttList() {
+        document.getElementById('ed-attachments').innerHTML = renderAttachmentEditor(attachments);
+        bindAttEditorEvents();
+      }
+      function bindAttEditorEvents() {
+        document.querySelectorAll('.att-kw').forEach(inp => {
+          inp.onchange = () => {
+            const idx = +inp.dataset.idx;
+            if (attachments[idx].type === 'image') attachments[idx].keyword = inp.value;
+            else if (attachments[idx].type === 'table') attachments[idx].summary = inp.value;
+          };
+        });
+        document.querySelectorAll('.att-rm').forEach(btn => {
+          btn.onclick = () => { attachments.splice(+btn.dataset.idx, 1); refreshAttList(); };
+        });
+      }
+      bindAttEditorEvents();
+
+      function readFile(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
+      document.getElementById('ed-add-image').onchange = async ev => {
+        const f = ev.target.files[0];
+        if (!f) return;
+        if (f.size > 500000) { alert('图片建议小于 500KB'); return; }
+        attachments.push({ id: uid(), type: 'image', name: f.name, dataUrl: await readFile(f), keyword: '' });
+        refreshAttList();
+        ev.target.value = '';
+      };
+      document.getElementById('ed-add-table').onchange = async ev => {
+        const f = ev.target.files[0];
+        if (!f) return;
+        let csvText = '';
+        if (f.name.endsWith('.csv')) { csvText = await f.text(); if (csvText.length > 2000) csvText = csvText.slice(0, 2000); }
+        attachments.push({ id: uid(), type: 'table', name: f.name, summary: csvText.slice(0, 100) || '', rawSnippet: csvText });
+        refreshAttList();
+        ev.target.value = '';
+      };
+      document.getElementById('ed-add-file').onchange = async ev => {
+        const f = ev.target.files[0];
+        if (!f) return;
+        if (f.size > 200000) { alert('文件建议小于 200KB'); return; }
+        attachments.push({ id: uid(), type: 'file', name: f.name, dataUrl: await readFile(f) });
+        refreshAttList();
+        ev.target.value = '';
+      };
+      document.getElementById('ed-cancel').onclick = closeModal;
+      document.getElementById('ed-save').onclick = () => {
+        entry.attachments = attachments;
+        data.done[data.done.findIndex(x => x.id === entryId)] = entry;
+        persistDay(dateStr, data);
+        closeModal();
+        refreshScheduleView();
+      };
+    }
+
+    function renderAttachmentEditor(atts) {
+      return atts.map((a, i) => {
+        if (a.type === 'image') {
+          return `<div class="flex items-start gap-2 p-2 bg-slate-50 rounded border border-slate-200">
+            <img src="${a.dataUrl}" class="w-12 h-12 object-cover rounded" />
+            <div class="flex-1">
+              <div class="text-xs">${esc(a.name)}</div>
+              <input class="att-kw w-full mt-1 px-2 py-0.5 text-[10px] border border-slate-200 rounded" data-idx="${i}" placeholder="图片辅助索引关键词" value="${esc(a.keyword || '')}" />
+            </div>
+            <button class="att-rm text-red-400 text-xs" data-idx="${i}">×</button>
+          </div>`;
+        }
+        if (a.type === 'table') {
+          return `<div class="flex items-start gap-2 p-2 bg-slate-50 rounded border border-slate-200">
+            <span class="text-lg">📊</span>
+            <div class="flex-1">
+              <div class="text-xs">${esc(a.name)}</div>
+              <input class="att-kw w-full mt-1 px-2 py-0.5 text-[10px] border border-slate-200 rounded" data-idx="${i}" placeholder="表格内容摘要（辅助索引）" value="${esc(a.summary || '')}" />
+            </div>
+            <button class="att-rm text-red-400 text-xs" data-idx="${i}">×</button>
+          </div>`;
+        }
+        return `<div class="flex items-center gap-2 p-2 bg-slate-50 rounded border border-slate-200">
+          <span>📎 ${esc(a.name)}</span>
+          <button class="att-rm ml-auto text-red-400 text-xs" data-idx="${i}">×</button>
+        </div>`;
+      }).join('');
+    }
+
+    function renderMonthScheduleItems(dateStr, isToday) {
+      const dayData = getDayData(dateStr);
+      const lines = [];
+      dayData.todos.slice(0, 2).forEach(t => {
+        lines.push(`<div class="month-sched-todo leading-snug truncate w-full text-left px-0.5">· ${esc(t.text)}</div>`);
+      });
+      dayData.done.slice(0, 2).forEach(entry => {
+        lines.push(`<div class="month-sched-done leading-snug truncate w-full text-left px-0.5">· ${esc(getDoneSummary(entry))}</div>`);
+      });
+      const extra = Math.max(0, dayData.todos.length - 2) + Math.max(0, dayData.done.length - 2);
+      if (extra > 0) lines.push(`<div class="text-[9px] text-ink-faint text-left px-0.5">+${extra} 项</div>`);
+      if (!lines.length) return '';
+      return `<div class="w-full mt-1 space-y-0.5 border-t border-[#E8DDD0]/80 pt-1">${lines.join('')}</div>`;
+    }
+
+    function renderMonthMarkVisuals(marks, isToday) {
+      if (!marks.length) return '';
+      const dotColor = { off: 'bg-red-400', work: 'bg-slate-400', trad: 'bg-orange-400', mem: 'bg-purple-500' };
+      const dots = marks.slice(0, 5).map(m =>
+        `<span class="month-mark-dot ${dotColor[m.type] || 'bg-purple-400'}" title="${esc(m.label)}"></span>`
+      ).join('');
+      const labelMarks = marks.filter(m => m.type === 'mem' || m.type === 'trad');
+      const showMarks = (labelMarks.length ? labelMarks : marks.filter(m => m.type === 'off')).slice(0, 2);
+      const labels = showMarks.map(m => {
+        const cls = isToday ? 'text-white/95' : m.type === 'mem' ? 'text-purple-600' : m.type === 'trad' ? 'text-orange-600' : m.type === 'off' ? 'text-red-600' : 'text-ink-soft';
+        return `<span class="text-[7px] leading-tight block max-w-[40px] truncate ${cls}">${esc(m.label)}</span>`;
+      }).join('');
+      return `<div class="flex gap-0.5 justify-center mt-0.5">${dots}</div>${labels ? `<div class="mt-0.5 text-center">${labels}</div>` : ''}`;
+    }
+
+    // ─── Month view ───
+    function renderMonth() {
+      const y = monthAnchor.getFullYear(), m = monthAnchor.getMonth();
+      document.getElementById('month-view-label').textContent = `${y}年${m + 1}月`;
+
+      const first = new Date(y, m, 1);
+      const startDay = first.getDay() === 0 ? 6 : first.getDay() - 1;
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+      const today = new Date();
+
+      let html = WEEKDAYS.map(w => `<div class="text-[10px] text-ink-faint py-1">${w}</div>`).join('');
+      for (let i = 0; i < startDay; i++) html += '<div></div>';
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dt = new Date(y, m, d);
+        const ds = fmtDate(dt);
+        const isToday = isSameDay(dt, today);
+        const marks = getDayMarks(ds);
+        const dayData = getDayData(ds);
+        const hasData = dayData.todos.length || dayData.done.length;
+        const isOff = isLegalOffDay(ds);
+        const isWork = isAdjustWorkDay(ds);
+        const schedTitle = [
+          ...dayData.todos.map(t => `待做: ${t.text}`),
+          ...dayData.done.map(d => `已做: ${getDoneSummary(d)}`)
+        ].join('\n');
+        let cellCls = 'month-day flex flex-col items-stretch py-1.5 px-1 rounded-lg text-xs min-h-[96px] border border-transparent text-left ';
+        if (isToday) cellCls += 'month-day-today bg-accent text-white font-bold ring-2 ring-accent/40 border-[#C4A574] ';
+        else if (isOff) cellCls += 'bg-red-50 text-red-800 border-red-100 ';
+        else if (isWork) cellCls += 'bg-slate-100 text-slate-600 border-slate-200 ';
+        else if (marks.some(m => m.type === 'mem' || m.type === 'trad')) cellCls += 'bg-[#F5EDE3] text-[#6B5344] border-[#E8DDD0] ';
+        else if (hasData) cellCls += 'bg-accent-light/60 border-[#E8DDD0] ';
+        else cellCls += 'hover:bg-[#F5EDE3] hover:border-[#E8DDD0] ';
+
+        html += `<button type="button" class="${cellCls}" data-date="${ds}" title="${esc([marks.map(x=>x.label).join('、'), schedTitle].filter(Boolean).join('\n'))}">
+          <div class="flex items-start justify-between gap-1">
+            <span class="font-medium shrink-0">${d}</span>
+            ${renderMonthMarkVisuals(marks, isToday)}
+          </div>
+          ${renderMonthScheduleItems(ds, isToday)}
+        </button>`;
+      }
+      document.getElementById('month-grid').innerHTML = html;
+
+      document.querySelectorAll('.month-day').forEach(btn => {
+        btn.onclick = () => {
+          weekAnchor = new Date(btn.dataset.date + 'T12:00:00');
+          showMonthView = false;
+          document.getElementById('month-view').classList.add('hidden');
+          openDayDetail(btn.dataset.date);
+        };
+      });
+    }
+
+    document.getElementById('toggle-month').onclick = () => {
+      showMonthView = !showMonthView;
+      document.getElementById('month-view').classList.toggle('hidden', !showMonthView);
+      if (showMonthView) { monthAnchor = new Date(weekAnchor); renderMonth(); }
+    };
+    document.getElementById('close-month').onclick = () => {
+      showMonthView = false;
+      document.getElementById('month-view').classList.add('hidden');
+    };
+
+    document.getElementById('prev-period').onclick = () => {
+      if (showMonthView) {
+        monthAnchor.setMonth(monthAnchor.getMonth() - 1);
+        renderMonth();
+      } else if (scheduleView === 'day' && selectedDate) {
+        const d = new Date(selectedDate + 'T12:00:00');
+        d.setDate(d.getDate() - 1);
+        weekAnchor = d;
+        openDayDetail(fmtDate(d));
+      } else {
+        weekAnchor.setDate(weekAnchor.getDate() - 7);
+        renderWeek();
+      }
+    };
+    document.getElementById('next-period').onclick = () => {
+      if (showMonthView) {
+        monthAnchor.setMonth(monthAnchor.getMonth() + 1);
+        renderMonth();
+      } else if (scheduleView === 'day' && selectedDate) {
+        const d = new Date(selectedDate + 'T12:00:00');
+        d.setDate(d.getDate() + 1);
+        weekAnchor = d;
+        openDayDetail(fmtDate(d));
+      } else {
+        weekAnchor.setDate(weekAnchor.getDate() + 7);
+        renderWeek();
+      }
+    };
+    document.getElementById('today-btn').onclick = () => {
+      weekAnchor = new Date();
+      monthAnchor = new Date();
+      if (scheduleView === 'day') openDayDetail(fmtDate(new Date()));
+      else renderWeek();
+      if (showMonthView) renderMonth();
+    };
+
+    // ─── Global Search ───
+    document.getElementById('global-search').addEventListener('input', e => {
+      const q = e.target.value.trim().toLowerCase();
+      const box = document.getElementById('search-results');
+      if (!q) { box.classList.add('hidden'); return; }
+
+      const results = [];
+      const schedule = getSchedule();
+      for (const [dateStr, day] of Object.entries(schedule)) {
+        (day.todos || []).forEach(t => {
+          if (t.text.toLowerCase().includes(q))
+            results.push({ type: '待做', date: dateStr, text: t.text });
+        });
+        (day.done || []).forEach(d => {
+          const fields = getDoneSearchText(d);
+          if (fields.toLowerCase().includes(q))
+            results.push({ type: '已做', date: dateStr, text: getDoneSummary(d) });
+          (d.attachments || []).forEach(a => {
+            const kw = a.keyword || a.summary || a.rawSnippet || '';
+            if (kw.toLowerCase().includes(q))
+              results.push({ type: '辅助索引', date: dateStr, text: `[${a.name}] ${kw.slice(0, 60)}` });
+          });
+        });
+      }
+
+      if (!results.length) {
+        box.innerHTML = '<span class="text-ink-soft">未找到匹配结果</span>';
+      } else {
+        box.innerHTML = `<div class="font-medium mb-2">找到 ${results.length} 条结果</div>` +
+          results.slice(0, 20).map(r =>
+            `<div class="py-1 border-b border-amber-100 last:border-0">
+              <span class="inline-block px-1.5 py-0.5 rounded text-[10px] bg-white mr-2">${r.type}</span>
+              <span class="text-ink-soft">${r.date}</span> · ${esc(r.text)}
+            </div>`
+          ).join('') + (results.length > 20 ? `<div class="mt-1 text-ink-faint">…还有 ${results.length - 20} 条</div>` : '');
+      }
+      box.classList.remove('hidden');
+    });
+
+    // ─── Notes ───
+    function renderNotes(scrollToBottom) {
+      const notes = getNotes().sort((a, b) => a.timestamp - b.timestamp);
+      const list = document.getElementById('notes-list');
+
+      if (!notes.length) {
+        list.innerHTML = '<p class="text-center text-ink-faint text-sm py-12">还没有记录，写第一条吧</p>';
+        return;
+      }
+
+      list.innerHTML = notes.map(n => {
+        let body = '';
+        if (n.type === 'text') body = `<div class="whitespace-pre-wrap">${esc(n.content)}</div>`;
+        else if (n.type === 'image') body = `<img src="${n.content}" class="max-w-full rounded-xl border border-green-200 mt-1" alt="图片" />`;
+        else if (n.type === 'link') body = `<a href="${esc(n.content)}" target="_blank" class="text-emerald-700 underline break-all">${esc(n.content)}</a>`;
+
+        return `
+          <div class="note-item ml-auto group relative" data-id="${n.id}">
+            <div class="note-time">${fmtDateTime(n.timestamp)}</div>
+            <div class="note-bubble px-3 py-2 shadow-sm">
+              ${body}
+            </div>
+            <div class="absolute -left-20 top-5 hidden group-hover:flex gap-1">
+              <button class="note-edit text-xs text-ink-soft hover:text-accent bg-white px-1.5 py-0.5 rounded-lg shadow border border-[#E8DDD0]" data-id="${n.id}">编辑</button>
+              <button class="note-del text-xs text-red-400 hover:text-red-600 bg-white px-1.5 py-0.5 rounded-lg shadow border border-[#E8DDD0]" data-id="${n.id}">删除</button>
+            </div>
+          </div>`;
+      }).join('');
+
+      if (scrollToBottom) {
+        requestAnimationFrame(() => { list.scrollTop = list.scrollHeight; });
+      }
+
+      document.querySelectorAll('.note-del').forEach(btn => {
+        btn.onclick = () => {
+          if (!confirm('删除这条记录？')) return;
+          setNotes(getNotes().filter(n => n.id !== btn.dataset.id));
+          renderNotes();
+        };
+      });
+
+      document.querySelectorAll('.note-edit').forEach(btn => {
+        btn.onclick = () => {
+          const note = getNotes().find(n => n.id === btn.dataset.id);
+          if (!note) return;
+          if (note.type === 'text') {
+            const val = prompt('编辑内容', note.content);
+            if (val !== null) { note.content = val; setNotes(getNotes().map(n => n.id === note.id ? note : n)); renderNotes(); }
+          } else if (note.type === 'link') {
+            const val = prompt('编辑链接', note.content);
+            if (val !== null) { note.content = val; setNotes(getNotes().map(n => n.id === note.id ? note : n)); renderNotes(); }
+          } else {
+            alert('图片暂不支持编辑，可删除后重新发送');
+          }
+        };
+      });
+    }
+
+    document.getElementById('note-image').onchange = async e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      if (f.size > 500000) { alert('图片建议小于 500KB'); return; }
+      pendingNoteImage = await new Promise((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result);
+        r.onerror = rej;
+        r.readAsDataURL(f);
+      });
+      document.getElementById('note-preview').classList.remove('hidden');
+      document.getElementById('note-preview').innerHTML = `📷 已选图片: ${esc(f.name)} <button id="clear-note-img" class="text-red-400 ml-2">清除</button>`;
+      document.getElementById('clear-note-img').onclick = () => { pendingNoteImage = null; document.getElementById('note-preview').classList.add('hidden'); };
+      e.target.value = '';
+    };
+
+    document.getElementById('note-link-btn').onclick = () => {
+      const url = prompt('输入链接 URL');
+      if (url) {
+        pendingNoteLink = url;
+        document.getElementById('note-preview').classList.remove('hidden');
+        document.getElementById('note-preview').innerHTML = `🔗 ${esc(url)} <button id="clear-note-link" class="text-red-400 ml-2">清除</button>`;
+        document.getElementById('clear-note-link').onclick = () => { pendingNoteLink = null; document.getElementById('note-preview').classList.add('hidden'); };
+      }
+    };
+
+    document.getElementById('note-send').onclick = () => {
+      const text = document.getElementById('note-input').value.trim();
+      const notes = getNotes();
+
+      if (pendingNoteImage) {
+        notes.push({ id: uid(), type: 'image', content: pendingNoteImage, timestamp: Date.now() });
+        pendingNoteImage = null;
+      } else if (pendingNoteLink) {
+        notes.push({ id: uid(), type: 'link', content: pendingNoteLink, timestamp: Date.now() });
+        pendingNoteLink = null;
+      } else if (text) {
+        notes.push({ id: uid(), type: 'text', content: text, timestamp: Date.now() });
+      } else return;
+
+      setNotes(notes);
+      document.getElementById('note-input').value = '';
+      document.getElementById('note-preview').classList.add('hidden');
+      renderNotes(true);
+    };
+
+    document.getElementById('note-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('note-send').click(); }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
+      if (scheduleView !== 'day' || !selectedDate) return;
+      if (!e.target.matches('.mubu-text')) return;
+      const data = getDayData(selectedDate);
+      if (data.mode !== 'outline') return;
+      e.preventDefault();
+      undoDay(selectedDate);
+    });
+
+    // ─── Items ───
+    function renderItems() {
+      const items = [...itemsCache].sort((a, b) => new Date(b.buyDate) - new Date(a.buyDate));
+      const total = items.reduce((s, i) => s + (+i.price || 0), 0);
+      const avg = items.length ? total / items.length : 0;
+
+      document.getElementById('items-total').textContent = '¥' + total.toFixed(2);
+      document.getElementById('items-avg').textContent = '¥' + avg.toFixed(2);
+      document.getElementById('items-count').textContent = items.length;
+
+      const byType = {};
+      items.forEach(it => {
+        const t = it.type || '其他';
+        if (!byType[t]) byType[t] = { count: 0, sum: 0 };
+        byType[t].count++;
+        byType[t].sum += +it.price || 0;
+      });
+      document.getElementById('items-type-stats').innerHTML = Object.keys(byType).length
+        ? Object.entries(byType).map(([t, v]) =>
+            `<span class="px-3 py-1.5 bg-surface-muted rounded-lg">${TYPE_ICONS[t] || '📦'} ${t}（${v.count}件，共¥${v.sum.toFixed(0)}）</span>`
+          ).join('')
+        : '<span class="text-sm text-ink-faint">暂无分类统计</span>';
+
+      const tbody = document.getElementById('items-list');
+      if (!items.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-ink-faint py-8">暂无物品，点击「新增物品」添加</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = items.map(it => `
+        <tr class="group">
+          <td class="font-medium">${esc(it.name)}</td>
+          <td>${TYPE_ICONS[it.type] || '📦'} ${esc(it.type)}</td>
+          <td class="text-ink-soft">${esc(it.buyDate)}</td>
+          <td class="font-semibold text-accent">¥${(+it.price).toFixed(2)}</td>
+          <td class="text-ink-soft">${calcUsageDuration(it.buyDate)}</td>
+          <td>
+            <button class="item-edit text-xs text-accent hover:underline mr-2" data-id="${it._id}">编辑</button>
+            <button class="item-del text-xs text-red-500 hover:underline" data-id="${it._id}">删除</button>
+          </td>
+        </tr>`).join('');
+
+      tbody.querySelectorAll('.item-del').forEach(btn => {
+        btn.onclick = async () => {
+          if (!confirm('确定删除该物品？')) return;
+          await deleteItemFromCloud(btn.dataset.id);
+          renderItems();
+        };
+      });
+      tbody.querySelectorAll('.item-edit').forEach(btn => {
+        btn.onclick = () => openItemModal(itemsCache.find(x => x._id === btn.dataset.id));
+      });
+    }
+
+    function openItemModal(item) {
+      const isEdit = !!item;
+      const it = item || { name: '', type: '其他', buyDate: fmtDate(new Date()), price: '' };
+      openModal(`
+        <h3 class="font-semibold mb-4">${isEdit ? '编辑' : '新增'}物品</h3>
+        <form id="item-modal-form" class="space-y-3 text-sm">
+          <div>
+            <label class="block text-xs text-ink-soft mb-1">物品名称</label>
+            <input name="name" required value="${esc(it.name)}" class="w-full px-3 py-2 border border-[#E8DDD0] rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs text-ink-soft mb-1">物品类型</label>
+            <select name="type" class="w-full px-3 py-2 border border-[#E8DDD0] rounded-lg">${typeOptionsHtml(it.type)}</select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-ink-soft mb-1">购买时间</label>
+              <input name="buyDate" type="date" required value="${esc(it.buyDate)}" class="w-full px-3 py-2 border border-[#E8DDD0] rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-xs text-ink-soft mb-1">价格（元）</label>
+              <input name="price" type="number" step="0.01" min="0" required value="${it.price}" class="w-full px-3 py-2 border border-[#E8DDD0] rounded-lg" />
+            </div>
+          </div>
+          ${isEdit ? `<div>
+            <label class="block text-xs text-ink-soft mb-1">使用时间（自动计算）</label>
+            <input readonly value="${calcUsageDuration(it.buyDate)}" class="w-full px-3 py-2 border border-[#E8DDD0] rounded-lg bg-surface-muted text-ink-soft" />
+          </div>` : ''}
+          <div class="flex gap-2 pt-2">
+            <button type="submit" class="flex-1 py-2 bg-accent text-white rounded-lg hover:bg-accent-hover">保存</button>
+            <button type="button" id="item-modal-cancel" class="px-4 py-2 border border-[#E8DDD0] rounded-lg">取消</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('item-modal-cancel').onclick = closeModal;
+      document.getElementById('item-modal-form').onsubmit = async e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const payload = {
+          _id: it._id,
+          name: fd.get('name').trim(),
+          type: fd.get('type'),
+          buyDate: fd.get('buyDate'),
+          price: +fd.get('price'),
+        };
+        const saved = await saveItemToCloud(payload, !isEdit);
+        if (isEdit) {
+          const idx = itemsCache.findIndex(x => x._id === saved._id);
+          if (idx >= 0) itemsCache[idx] = saved; else itemsCache.push(saved);
+        } else {
+          itemsCache.unshift(saved);
+        }
+        closeModal();
+        renderItems();
+      };
+    }
+
+    document.getElementById('add-item-btn').onclick = () => openItemModal(null);
+
+    // ─── Expenses ───
+    function renderExpenses() {
+      const exps = getExpenses().sort((a, b) => new Date(b.date) - new Date(a.date));
+      let expTotal = 0, incTotal = 0;
+      exps.forEach(x => {
+        if (x.type === 'income') incTotal += +x.amount;
+        else expTotal += +x.amount;
+      });
+
+      document.getElementById('exp-total').textContent = '¥' + expTotal.toFixed(2);
+      document.getElementById('inc-total').textContent = '¥' + incTotal.toFixed(2);
+      document.getElementById('balance').textContent = '¥' + (incTotal - expTotal).toFixed(2);
+
+      document.getElementById('expense-list').innerHTML = exps.length ? exps.map(x => `
+        <div class="flex items-center gap-2 p-2 border border-slate-100 rounded-lg text-sm group hover:border-slate-200">
+          <span class="text-xs px-1.5 py-0.5 rounded ${x.type === 'income' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}">${x.type === 'income' ? '收入' : '支出'}</span>
+          <div class="flex-1">
+            <div>${esc(x.note) || '—'}</div>
+            <div class="text-xs text-ink-soft">${x.date}</div>
+          </div>
+          <div class="font-semibold ${x.type === 'income' ? 'text-green-600' : 'text-red-600'}">${x.type === 'income' ? '+' : '-'}¥${(+x.amount).toFixed(2)}</div>
+          <button class="exp-del opacity-0 group-hover:opacity-100 text-red-400 text-xs" data-id="${x.id}">删除</button>
+        </div>`).join('') : '<p class="text-sm text-ink-faint">暂无记录</p>';
+
+      document.querySelectorAll('.exp-del').forEach(btn => {
+        btn.onclick = () => {
+          setExpenses(getExpenses().filter(x => x.id !== btn.dataset.id));
+          renderExpenses();
+        };
+      });
+    }
+
+    document.getElementById('expense-form').onsubmit = e => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const exps = getExpenses();
+      exps.push({ id: uid(), type: fd.get('type'), amount: fd.get('amount'), date: fd.get('date'), note: fd.get('note') });
+      setExpenses(exps);
+      e.target.reset();
+      e.target.querySelector('[name="date"]').value = fmtDate(new Date());
+      renderExpenses();
+    };
+
+    // ─── Init ───
+    document.querySelector('#expense-form [name="date"]').value = fmtDate(new Date());
+    (async function init() {
+      await initCloudBase();
+      renderWeek();
+      renderNotes(true);
+      if (!cloudDb) renderItems();
+      renderExpenses();
+    })();
+  })();
+  </script>
+</body>
+</html>
